@@ -65,7 +65,8 @@ GRID = Grid()
 @dataclass
 class Binned:
     """One session and region as time bins. counts: (bins x units) spikes; xy: (bins x 2) the nose's mean position, px; region: its region of `grid`; t_s: each bin's
-    start, s from the session's first frame; frames: (bins x BIN_FRAMES) the video frames in each bin; units: one row per unit (cbmcore.load_units')."""
+    start, s from the session's first frame; frames: (bins x BIN_FRAMES) the video frames in each bin (rows of events.csv); units: one row per unit (cbmcore.load_units');
+    frame_idx: events.csv's frame_idx of those frames (load sets it; None from build), to match other tables' frames."""
     label: str
     counts: np.ndarray
     xy: np.ndarray
@@ -74,6 +75,7 @@ class Binned:
     frames: np.ndarray
     units: pd.DataFrame
     grid: Grid = GRID
+    frame_idx: np.ndarray = None
 
     def __len__(self):
         return len(self.region)
@@ -186,4 +188,6 @@ def load(sess, region='ob', min_speed=None, max_lost=MAX_LOST, bin_frames=BIN_FR
     counts = np.zeros((len(t_ms), len(spike_ms)), np.int32)
     for k, s in enumerate(spike_ms):
         counts[:, k] = np.bincount(pm.spike_frames(s), minlength=len(t_ms))
-    return build(f'{sess.mouse}-{sess.session}', t_ms, x, y, counts, u, bx, by, ev['epoch'].to_numpy(), gap, min_speed, max_lost, bin_frames, grid)
+    b = build(f'{sess.mouse}-{sess.session}', t_ms, x, y, counts, u, bx, by, ev['epoch'].to_numpy(), gap, min_speed, max_lost, bin_frames, grid)
+    b.frame_idx = ev['frame_idx'].to_numpy(int)[b.frames]
+    return b

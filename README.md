@@ -4,7 +4,10 @@ A replication of **Sterrett et al.'s SVM position decoder** on the cbm sessions 
 one linear SVM for every pair of the box's 60 regions and a majority vote. The aim is to see what their method gives on these data, beside cbm-rotate-decoder's decoders, which also use
 200 ms time bins since Dec 28, 2026.
 
-**Status: set up, not run yet** (Dec 28, 2026). The code, tests and batch script are ready; there are no tables or notebooks yet.
+**Status (Dec 31, 2026): set up for Talapas, not run yet.** Two analyses use the same decoder:
+- **The rotation test** (the user, Dec 31, 2026; `rotate.py`, below): the decoder trained on runs in one direction along the box and tested on the other, to replicate cbm-rotate-decoder's
+  notebooks with Sterrett et al.'s method. It runs on Talapas (`bash-scripts/svm_rotate_batch.sh`). Only one piece has run so far, a check on this machine.
+- **The replication on whole sessions** (`scripts/run_sessions.py`): not run yet.
 
 ## Sources (in `reference/`, not in git)
 
@@ -38,6 +41,42 @@ so about half the sessions' shuffles were scored against swapped positions, many
 **Not replicated:** the floor rotation and its 180° rotation of the decoded path (`decoding_err_floorflip`); the cbm tasks have no rotated floor. cbm-rotate-decoder asks the cbm form of that
 question.
 
+## The rotation test (`rotate.py`; the user, Dec 31, 2026)
+
+**Aim:** cbm-rotate-decoder's notebooks (nb1, nb2, nb3, nb7, nb8 and the summary, nb9) with Sterrett et al.'s decoder. **Everything is the authors' but the split by run direction** (the user):
+their regions, 200 ms bins, units, SVMs and 10 blocks × 10 folds. What is cbm-rotate-decoder's:
+
+| | Here |
+|---|---|
+| Runs (the user's choice, Dec 31, 2026) | **cbm-rotate-decoder's own**, read from its `output/rotate_decoder_runs/<mouse>/<session>/frames.npz` (`run_out`, `direction`): a bin is a +y or −y bin when every frame is in one run. The other bins count for the folds, but no decoder trains or is tested on them |
+| Sessions | cbm-rotate-decoder's: at least 5 units in both ob and hc (here the authors' units) and its runs: the same 51 odor and 38 vision sessions |
+| Training sets and tests | its six training sets (+y, −y, pooled with the same amount of data from trial halves, as they are or rotated, and pooled with every run bin, as they are or rotated) and its tests (+y, −y; not rotated, rotated 180° or, as the control, mirrored in y) |
+| Rotation | about the center of the session's grid, so each region becomes a region (`view_region`) |
+| Score | the error from the decoded region's center to the nose (cm) over every tested bin: mean (`err`), median (`med`), the mean of the 10 fold medians (`fold_mean`, the authors' score); `hit`, the share decoded to the right region. There are no bits: an SVM gives no probabilities |
+| Without spikes | the region the tested direction's training bins visit most (`err0`): the counterpart of cbm-rotate-decoder's decoder without spikes, whose prior comes from the tested runs |
+| Null (the user's choice, Dec 31, 2026) | **the spikes shifted, not the authors' reversed positions**: all units' counts move together by at least 1 min round the end, among the run bins, and the +y and −y decoders are trained again; 100 shuffles per session (cbm-rotate-decoder's rule and number). An SVM learns where its training runs go as well as the spikes, so a rotated test can win without them; this null keeps the runs and so measures that. The authors' null reverses the positions in time, which turns +y runs into −y runs |
+| Subsets of units | cbm-rotate-decoder's sizes, draws and pairs, each mouse's two sessions with the most units |
+
+**Cost.** On this machine one decoder trained on all of 9005-x3's 8,254 bins took 15 min (ob) and 19 min (hc) for its 10 folds on one core. A decoder of one direction trains on about a fifth of
+the bins. The check piece (Dec 31, 2026, 9005-x3 ob, 17 units, 1,423 +y and 1,529 −y bins) took 178 s on 8 cores for all six training sets and 32 tests. A piece of 10 shuffles trains about three times as much.
+The whole test is 2,216 pieces: per session and region one `real` piece (every training set) and ten `shuffles<p>` pieces of 10 shuffles, and the `subsets<n>` pieces.
+
+## Running it on Talapas
+
+`bash-scripts/svm_rotate_batch.sh` follows cbm-dimreduction's `umap_batch.sh`: run it from a login node in a checkout of this repo; it lists the pieces (`scripts/manifest.py`), leaves out
+those already written, and submits itself as job arrays, one piece per task (8 cores, the folds in parallel; `CONFIGURATION` at its top has the resources).
+
+    git clone https://github.com/nghess/cbm-svm.git && cd cbm-svm          # or git pull; cbm-core in the env must be current too
+    bash bash-scripts/svm_rotate_batch.sh --dry-run                         # the plan: pieces by part, resources, the env check
+    bash bash-scripts/svm_rotate_batch.sh --parts real                      # the real spikes first (178 pieces)
+    bash bash-scripts/svm_rotate_batch.sh                                   # then everything else not written yet
+    python scripts/combine.py                                               # the tables; also lists the missing pieces in missing.txt
+    bash bash-scripts/svm_rotate_batch.sh --manifest /scratch/smearlab/cbm-odor/output/svm_rotate/missing.txt     # run only those
+
+It needs, under `/scratch/smearlab/<experiment>/` (`--data-root`): the data as on E: (events, `<region>-ks/`, `<region>-stats/common_signal.csv`, SLEAP's `.predictions.slp` in
+`bonsai/`) and **cbm-rotate-decoder's `output/rotate_decoder_runs/`**, which is new (Dec 28, 2026) and must be copied from E: (only its `frames.npz` files are read: 89 files, 157 MB for both experiments); the dry run stops
+if it is not there. It uses the `cbm-classify` conda env (`CONDA_ENV`), with this checkout's `src/` on `PYTHONPATH`. Copy `output/svm_rotate/` back to E: for the notebooks.
+
 ## The cbm rules applied (d:/code/CLAUDE.md)
 
 - **Search epoch only**, from cbmcore's labels: a time bin is used only if every frame in it is search. (The authors kept all free-moving time.)
@@ -56,6 +95,7 @@ the decoder look better than it would with whole trials held out (cbm-rotate-dec
 | `data.py` | `load` (one session and region as a `Binned`: spike counts, the nose's mean position and region, start time and frames of every 200 ms bin), `build` (the same from arrays, for the tests), `kept` (the frames a bin may hold), `time_bins`, `Grid`, `session_grid` (the authors' clipped range) and `GRID` (cbmcore's place box), `sessions`, `BIN_FRAMES`, `MIN_RATE`; `read_nose`, `sleap_nose`, `gap_length` and `MAX_LOST`, copied from cbm-rotate-decoder |
 | `svm.py` | `SVMDecoder` (`fit`, `votes`, `predict`), `folds` (the authors' 10 test sets), `fold_labels`, `per_bin`, `rates`, `cross_validate`, `fold_errors` (cm), `chance` (the most visited region, without spikes: not the authors', for scale), `summary` |
 | `shuffle.py` | The null: `shifts`, `moved` (positions reversed and shifted round in time), `run` (one session: each shift's fold medians and the rank-sum test) |
+| `rotate.py` | The rotation test: `directions` (each bin's run direction, from cbm-rotate-decoder's runs), `view_xy` and `view_region` (rotated, mirrored), `training_sets`, `real`, `shuffles` (the spikes shifted), `subsets`, and the constants (`TRAIN`, `TESTS`, `PAIRS`, `N_SHUFFLES`, `PER_PART`) |
 | `slides.py` | The slide format, an exact copy of cbm-qc's `qc/slides.py` (the master; `pytest` checks that they match) |
 
 ## Batch script
@@ -68,6 +108,10 @@ It writes `E:/<experiment>/output/svm_rnp/`. Each setting that differs from the 
 settings never overwrites another. The folder holds `sessions_<region>.csv` (one row per session: units, time bins, the mean of the 10 fold medians, median and mean error, the same without
 spikes and with shifted positions, p) and, in `<mouse>/<session>/`, `<region>_bins.csv` (every time bin: fold, position, decoded region, error), `<region>_folds.csv` (each fold's median
 error, real and shifted) and `<region>_summary.csv`. A session needs at least 1,000 bins (200 s) and one unit.
+
+For the rotation test (above): `scripts/manifest.py` (the pieces, and `output/svm_rotate/sessions.csv`), `scripts/run_part.py` (one piece; Talapas runs it), `scripts/combine.py` (the tables:
+`crossrun_<region>.csv`, `shuffles_<region>.csv`, `subsets_<region>.csv` in `output/svm_rotate/`). Per session, `<region>_real.npz` and `<region>_shuffles<p>.npz` keep every tested
+bin's decoded region, for the place-bin notebooks.
 
 ## Setup
 

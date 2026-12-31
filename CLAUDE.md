@@ -7,6 +7,9 @@
 - One aim: replicate Sterrett et al.'s SVM position decoder (the user, Dec 28, 2026) as the authors' code does it (`reference/sid-place-decoding/`, Oct 28, 2024;
   the methods draft in `reference/` describes it). The README's table maps each step of their code to this one; a departure is made only for a cbm rule or a bug,
   and said there. Don't tune the method toward better scores: it is a replication. The resubmission's decoders (`reference/rnp-place-decoding/`) are another method.
+- **The rotation test** (`rotate.py`; the user, Dec 31, 2026) replicates cbm-rotate-decoder's notebooks with the authors' method: the only change is the split by run direction. Its runs are
+  cbm-rotate-decoder's (read from its `rotate_decoder_runs/` table), its null shifts the spikes (100 shuffles), and both are the user's choices. It runs on Talapas
+  (`bash-scripts/svm_rotate_batch.sh`); don't run the whole batch here.
 - Run in the `sldata` env: `C:/ProgramData/anaconda3/envs/sldata/python.exe`. Code goes in `src/cbmsvm/`; run `pytest` after changing it.
 - Take sessions, events, epochs, units, the arena and motion from `cbmcore`. Don't import from other cbm projects; code taken from one is copied and says where from.
 - **Search epoch only** (every frame of a bin), every speed as the authors (`--moving` for ≥ 2 cm/s), the nose as position, no nose gaps of more than 5 frames, no common-signal units, no bad sessions
