@@ -64,7 +64,7 @@ The whole test is 2,216 pieces: per session and region one `real` piece (every t
 ## Running it on Talapas
 
 `bash-scripts/svm_rotate_batch.sh` follows cbm-dimreduction's `umap_batch.sh`: run it from a login node in a checkout of this repo; it lists the pieces (`scripts/manifest.py`), leaves out
-those already written, and submits itself as job arrays, one piece per task (8 cores, the folds in parallel; `CONFIGURATION` at its top has the resources).
+those already written, and submits itself as job arrays, one piece per task (10 cores, one per fold, since Dec 31, 2026; more gain nothing; `CONFIGURATION` at its top has the resources). `MAX_CONCURRENT` (100) holds for each job array of up to 1,000 pieces, and the arrays run side by side: at most 300 tasks for the whole test.
 
     git clone https://github.com/nghess/cbm-svm.git && cd cbm-svm          # or git pull; cbm-core in the env must be current too
     bash bash-scripts/svm_rotate_batch.sh --dry-run                         # the plan: pieces by part, resources, the env check

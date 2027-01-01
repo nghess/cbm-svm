@@ -66,9 +66,11 @@ CONDA_ENV="/home/nhess/.conda/envs/cbm-classify"
 # CPU for its 10 folds; a decoder of one direction trains on about a fifth of
 # the bins. The folds run in parallel on CPUS cores (joblib; the same results
 # as one core). Retune WALLTIME and MEM from the first real pieces' sacct.
+# CPUS=10: the 10 folds in one round (8 ran them in two); more gain nothing.
+# MAX_CONCURRENT is per job array, and the arrays run side by side.
 ACCOUNT="smearlab"
 PARTITION="compute"             # verify against: sinfo -o "%P"
-CPUS=8
+CPUS=10
 MEM="16G"
 WALLTIME="0-04:00:00"           # per piece, not total
 MAX_CONCURRENT=100
